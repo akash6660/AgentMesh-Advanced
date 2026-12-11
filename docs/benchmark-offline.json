@@ -1,0 +1,31 @@
+{
+  "mode": "SQLite / offline heuristic / synthetic profiles with repeated interests",
+  "agents": 10000,
+  "runs": 3,
+  "seed_seconds": 3.14,
+  "routing_ms": [
+    5121.69,
+    3691.94,
+    5207.35
+  ],
+  "median_ms": 5121.69,
+  "max_ms": 5207.35,
+  "stages_ms": [
+    {
+      "embedding": 2.95,
+      "retrieval": 5107.65,
+      "reranking": 0.39
+    },
+    {
+      "embedding": 1.01,
+      "retrieval": 3682.77,
+      "reranking": 0.36
+    },
+    {
+      "embedding": 2.24,
+      "retrieval": 5195.01,
+      "reranking": 0.34
+    }
+  ],
+  "note": "Single-process routing only; not production ANN, neural, HTTP, concurrency or webhook latency."
+}

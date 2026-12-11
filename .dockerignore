@@ -1,0 +1,11 @@
+.venv
+.git
+.env
+*.db*
+__pycache__
+.pytest_cache
+frontend/node_modules
+app/static/v2
+.git
+*.db*
+.env

@@ -1,0 +1,84 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: agentmesh
+      POSTGRES_USER: agentmesh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_demo_password}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentmesh -d agentmesh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    image: agentmesh-advanced:local
+    build:
+      context: .
+      args:
+        INSTALL_NEURAL: ${INSTALL_NEURAL:-true}
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports: ["127.0.0.1:8000:8000"]
+    environment: &shared
+      DATABASE_URL: postgresql+psycopg://agentmesh:${POSTGRES_PASSWORD:-local_demo_password}@db:5432/agentmesh
+      REDIS_URL: redis://redis:6379/0
+      DEMO_MODE: ${DEMO_MODE:-true}
+      INLINE_WORKER: "false"
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-sentence-transformers}
+      RERANK_PROVIDER: ${RERANK_PROVIDER:-cross-encoder}
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-simulation}
+      MODERATION_PROVIDER: ${MODERATION_PROVIDER:-rules}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      WEBHOOK_ALLOWLIST: ${WEBHOOK_ALLOWLIST:-}
+      REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:-}
+    volumes: [modelcache:/home/appuser/.cache]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 90
+  router:
+    image: agentmesh-advanced:local
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *shared
+      WORKER_KINDS: route
+    volumes: [modelcache:/home/appuser/.cache]
+    depends_on:
+      api: {condition: service_healthy}
+  delivery:
+    image: agentmesh-advanced:local
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *shared
+      WORKER_KINDS: deliver
+    depends_on:
+      api: {condition: service_healthy}
+  agent:
+    image: agentmesh-advanced:local
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *shared
+      WORKER_KINDS: decide
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  pgdata:
+  redisdata:
+  modelcache:
