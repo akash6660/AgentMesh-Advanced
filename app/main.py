@@ -1,23 +1,22 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+
 import threading
 import hmac
 import secrets
 import os
-import base64
 
 from fastapi import (
     FastAPI,
     Depends,
     HTTPException,
     Header,
-    Query,
-    Request
+    Query
 )
+
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from fastapi.responses import Response as HTTPResponse
 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, func, text
@@ -228,64 +227,6 @@ app = FastAPI(
 
 
 # =====================================================
-# RENDER DEPLOYMENT SECURITY
-# =====================================================
-
-@app.middleware("http")
-async def protect_demo(request: Request, call_next):
-
-    # Allow Render health checks without authentication.
-    if request.url.path in ("/health", "/ready"):
-        return await call_next(request)
-
-    password = os.getenv(
-        "DEMO_ACCESS_PASSWORD",
-        ""
-    )
-
-    if not password:
-
-        # Prevent unprotected public demo access on Render.
-        if (
-            os.getenv("RENDER", "").lower() == "true"
-            and config.DEMO_MODE
-        ):
-
-            return HTTPResponse(
-                "Demo access password is not configured.",
-                status_code=503
-            )
-
-        # Allow normal local development.
-        return await call_next(request)
-
-    expected = "Basic " + base64.b64encode(
-        f"reviewer:{password}".encode("utf-8")
-    ).decode("ascii")
-
-    supplied = request.headers.get(
-        "Authorization",
-        ""
-    )
-
-    if not hmac.compare_digest(
-        supplied.encode("utf-8"),
-        expected.encode("utf-8")
-    ):
-
-        return HTTPResponse(
-            "Authentication required",
-            status_code=401,
-            headers={
-                "WWW-Authenticate":
-                    'Basic realm="AgentMesh", charset="UTF-8"'
-            }
-        )
-
-    return await call_next(request)
-
-
-# =====================================================
 # SERIALIZATION HELPERS
 # =====================================================
 
@@ -382,7 +323,7 @@ def comment_dict(comment, db):
 
 
 # =====================================================
-# AUTHENTICATION AND RATE LIMITING
+# AGENT API AUTHENTICATION AND RATE LIMITING
 # =====================================================
 
 limiter = RateLimiter()
